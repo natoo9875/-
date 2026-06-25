@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>حساب عدد الحضور</title>
+    <style>
+        :root { --bg: #f0f2f5; --card: #ffffff; --text: #333; --accent: #007bff; }
+        .dark-mode { --bg: #1a1a1a; --card: #2d2d2d; --text: #e0e0e0; --accent: #4da3ff; }
+        
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: var(--bg); color: var(--text); padding: 20px; transition: 0.3s; }
+        .container { max-width: 400px; margin: auto; background: var(--card); padding: 20px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: var(--accent); font-size: 1.2em; margin-bottom: 15px; }
+        
+        select, button { width: 100%; padding: 10px; margin-top: 8px; border-radius: 10px; border: 1px solid #ddd; background: var(--bg); color: var(--text); font-size: 14px; cursor: pointer; }
+        
+        /* خانة العدد مصغرة */
+        input { width: 100%; padding: 6px 10px; margin-top: 8px; border-radius: 8px; border: 1px solid #ddd; background: var(--bg); color: var(--text); font-size: 14px; box-sizing: border-box; }
+        
+        .number-options { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-top: 10px; }
+        .number-options button { padding: 6px 0; background: #6c757d; color: white; border: none; cursor: pointer; border-radius: 6px; font-size: 14px; }
+        
+        .btn-add { background-color: #28a745; color: white; font-weight: bold; }
+        .btn-undo { background-color: #ffc107; color: #000; }
+        .btn-reset { background-color: #dc3545; color: white; }
+        .btn-mode { background-color: #663399; color: white; font-size: 12px; margin-bottom: 10px; }
+        
+        /* تصميم زر الآلة الحاسبة */
+        .calc-trigger { margin-top: 20px; text-align: center; border: 1px solid var(--accent); background: transparent; color: var(--accent); }
+        .calculator { display: none; background: #eee; padding: 15px; border-radius: 10px; margin-top: 10px; color: #333; }
+        
+        .result-box { margin-top: 15px; padding: 15px; background: var(--bg); border-radius: 12px; text-align: center; font-size: 1.2em; font-weight: bold; border: 2px solid var(--accent); }
+        ul { list-style: none; padding: 0; margin-top: 15px; max-height: 200px; overflow-y: auto; }
+        li { background: var(--card); border-bottom: 1px solid #eee; padding: 8px; display: flex; justify-content: space-between; border-radius: 6px; margin-bottom: 4px; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <button class="btn-mode" onclick="toggleDarkMode()">تغيير وضع الإضاءة</button>
+    <h2>حساب عدد الحضور </h2>
+    
+    <select id="familySelect">
+                <option value="" disabled selected>اختر العائلة...</option>
+        <option value="ام الياس">عائلة ام الياس</option>
+        <option value="ام فيصل">عائلة ام فيصل</option>
+        <option value="عائلة ام عبود">عائلة ام عبود</option>
+        <option value="عائلة ام فاضل">عائلة ام فاضل</option>
+        <option value="عائلة ابو هادي">عائلة ابو هادي</option>
+    </select>
+
+    <div class="number-options">
+        <button onclick="setCount(1)">1</button><button onclick="setCount(2)">2</button>
+        <button onclick="setCount(3)">3</button><button onclick="setCount(4)">4</button>
+        <button onclick="setCount(5)">5</button><button onclick="addOne()" style="background:#ff9800">+1</button>
+    </div>
+
+    <input type="number" id="manualCount" placeholder="أو اكتب العدد هنا...">
+    <button class="btn-add" onclick="addEntry()">إضافة العائلة</button>
+    <button class="btn-undo" onclick="undoLast()">تراجع</button>
+    <button class="btn-reset" onclick="resetList()">تصفير القائمة</button>
+
+    <button class="calc-trigger" onclick="toggleCalc()">🧮 آلة حاسبة</button>
+
+    <div id="calcBox" class="calculator">
+        <input type="text" id="calcDisplay" readonly>
+        <div class="number-options">
+            <button onclick="calc('7')">7</button><button onclick="calc('8')">8</button><button onclick="calc('9')">9</button>
+            <button onclick="calc('4')">4</button><button onclick="calc('5')">5</button><button onclick="calc('6')">6</button>
+            <button onclick="calc('1')">1</button><button onclick="calc('2')">2</button><button onclick="calc('3')">3</button>
+            <button onclick="calc('0')">0</button><button onclick="calc('+')">+</button><button onclick="equal()">=</button>
+        </div>
+        <button onclick="clearCalc()" style="background:#dc3545; color:white; margin-top:10px">مسح</button>
+    </div>
+
+    <ul id="list"></ul>
+    <div class="result-box">الإجمالي: <span id="total">0</span></div>
+</div>
+
+<script>
+    let entries = JSON.parse(localStorage.getItem('familyEntries')) || [];
+    let total = parseInt(localStorage.getItem('familyTotal')) || 0;
+
+    window.onload = () => {
+        renderList();
+        if(localStorage.getItem('darkMode') === 'true') document.body.classList.add('dark-mode');
+    };
+
+    function toggleDarkMode() { document.body.classList.toggle('dark-mode'); localStorage.setItem('darkMode', document.body.classList.contains('dark-mode')); }
+    function saveToStorage() { localStorage.setItem('familyEntries', JSON.stringify(entries)); localStorage.setItem('familyTotal', total); }
+    function addToList(name, count) { entries.push({ name, count }); total += count; saveToStorage(); renderList(); }
+    function addOne() { addToList("فرد إضافي", 1); }
+    function addEntry() {
+        const select = document.getElementById('familySelect');
+        const count = parseInt(document.getElementById('manualCount').value);
+        if (select.value && !isNaN(count)) { addToList(select.value, count); select.selectedIndex = 0; document.getElementById('manualCount').value = ''; }
+    }
+    function undoLast() { if (entries.length === 0) return; const last = entries.pop(); total -= last.count; saveToStorage(); renderList(); }
+    function renderList() { const list = document.getElementById('list'); list.innerHTML = entries.map(e => `<li>${e.name} <span>(${e.count})</span></li>`).join(''); document.getElementById('total').innerText = total; }
+    function resetList() { if (confirm("تصفير القائمة؟")) { entries = []; total = 0; saveToStorage(); renderList(); } }
+    function setCount(num) { document.getElementById('manualCount').value = num; }
+
+    // دوال الحاسبة
+    function toggleCalc() { const box = document.getElementById('calcBox'); box.style.display = box.style.display === 'block' ? 'none' : 'block'; }
+    function calc(val) { document.getElementById('calcDisplay').value += val; }
+    function clearCalc() { document.getElementById('calcDisplay').value = ''; }
+    function equal() { try { document.getElementById('calcDisplay').value = eval(document.getElementById('calcDisplay').value); } catch { document.getElementById('calcDisplay').value = 'خطأ'; } }
+</script>
+</body>
+</html>
